@@ -1,0 +1,559 @@
+{
+  "name": "Apex Sensor Hub v1 Hardware Launch",
+  "startDate": "2026-04-06",
+  "calendar": {
+    "skipWeekends": true,
+    "holidays": [
+      "2026-04-17",
+      "2026-05-25",
+      "2026-06-19",
+      "2026-07-03"
+    ]
+  },
+  "resources": {
+    "EE Lead": 1,
+    "ME Lead": 1,
+    "Firmware Eng": 1,
+    "QA & Compliance": 1,
+    "Ops & Mfg": 1
+  },
+  "tasks": [
+    {
+      "id": "hw-kickoff",
+      "name": "Program Kickoff & PRD Freeze",
+      "duration": 0,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Milestone",
+      "status": "done",
+      "dependencies": []
+    },
+    {
+      "id": "sys-arch",
+      "name": "System Architecture & Power Budget",
+      "duration": 4,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Electrical",
+      "status": "done",
+      "dependencies": [
+        { "predecessorId": "hw-kickoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "id-concept",
+      "name": "Industrial Design & Ergonomics",
+      "duration": 5,
+      "assignee": "ME Lead",
+      "resource": "ME Lead",
+      "units": 1,
+      "category": "Mechanical",
+      "status": "done",
+      "dependencies": [
+        { "predecessorId": "hw-kickoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "fw-arch",
+      "name": "Firmware RTOS & Protocol Spec",
+      "duration": 4,
+      "assignee": "Firmware Eng",
+      "resource": "Firmware Eng",
+      "units": 1,
+      "category": "Firmware",
+      "status": "done",
+      "dependencies": [
+        { "predecessorId": "sys-arch", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "bom-baseline",
+      "name": "Initial BOM & Long-Lead Sourcing",
+      "duration": 3,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Manufacturing",
+      "status": "done",
+      "dependencies": [
+        { "predecessorId": "sys-arch", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "test-plan",
+      "name": "EVT/DVT Verification Plan",
+      "duration": 3,
+      "assignee": "QA & Compliance",
+      "resource": "QA & Compliance",
+      "units": 1,
+      "category": "QA",
+      "status": "done",
+      "dependencies": [
+        { "predecessorId": "sys-arch", "type": "FS", "lag": 0 },
+        { "predecessorId": "fw-arch", "type": "FF", "lag": 1 }
+      ]
+    },
+    {
+      "id": "evt-schematic",
+      "name": "EVT Schematic Capture",
+      "duration": 6,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Electrical",
+      "status": "in_progress",
+      "dependencies": [
+        { "predecessorId": "sys-arch", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "evt-enclosure-cad",
+      "name": "EVT Enclosure 3D CAD",
+      "duration": 6,
+      "assignee": "ME Lead",
+      "resource": "ME Lead",
+      "units": 1,
+      "category": "Mechanical",
+      "status": "in_progress",
+      "dependencies": [
+        { "predecessorId": "id-concept", "type": "FS", "lag": 0 },
+        { "predecessorId": "evt-schematic", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "evt-pcb-layout",
+      "name": "EVT 6-Layer PCB Layout",
+      "duration": 5,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Electrical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-schematic", "type": "FS", "lag": -1 }
+      ]
+    },
+    {
+      "id": "evt-rf-sim",
+      "name": "Antenna & RF Signal Simulation",
+      "duration": 4,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 0.75,
+      "category": "Electrical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-pcb-layout", "type": "SS", "lag": 1 }
+      ]
+    },
+    {
+      "id": "fw-hal",
+      "name": "Board Support & HAL Bring-Up Code",
+      "duration": 6,
+      "assignee": "Firmware Eng",
+      "resource": "Firmware Eng",
+      "units": 1,
+      "category": "Firmware",
+      "status": "in_progress",
+      "dependencies": [
+        { "predecessorId": "fw-arch", "type": "FS", "lag": 0 },
+        { "predecessorId": "evt-schematic", "type": "SS", "lag": 3 }
+      ]
+    },
+    {
+      "id": "fw-sensor-drv",
+      "name": "IMU & Environmental Sensor Drivers",
+      "duration": 5,
+      "assignee": "Firmware Eng",
+      "resource": "Firmware Eng",
+      "units": 0.75,
+      "category": "Firmware",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "fw-hal", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "fw-power-mgmt",
+      "name": "Low-Power Sleep & Battery Telemetry",
+      "duration": 4,
+      "assignee": "Firmware Eng",
+      "resource": "Firmware Eng",
+      "units": 1,
+      "category": "Firmware",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "fw-hal", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "evt-cnc-proto",
+      "name": "CNC Machined Prototype Enclosures",
+      "duration": 5,
+      "assignee": "ME Lead",
+      "resource": "ME Lead",
+      "units": 1,
+      "category": "Mechanical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-enclosure-cad", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "evt-pcb-fab",
+      "name": "EVT PCB Fabrication & SMT Assembly",
+      "duration": 6,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Manufacturing",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-pcb-layout", "type": "FS", "lag": 0 },
+        { "predecessorId": "bom-baseline", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "evt-bringup",
+      "name": "EVT Hardware Bring-Up & Debug",
+      "duration": 5,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Electrical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-pcb-fab", "type": "FS", "lag": 0 },
+        { "predecessorId": "fw-hal", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "evt-mech-fit",
+      "name": "EVT Mechanical Fit & Sealing Check",
+      "duration": 3,
+      "assignee": "ME Lead",
+      "resource": "ME Lead",
+      "units": 1,
+      "category": "Mechanical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-cnc-proto", "type": "FS", "lag": 0 },
+        { "predecessorId": "evt-pcb-fab", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "evt-func-test",
+      "name": "EVT Functional & Bench Validation",
+      "duration": 4,
+      "assignee": "QA & Compliance",
+      "resource": "QA & Compliance",
+      "units": 1,
+      "category": "QA",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-bringup", "type": "FS", "lag": 0 },
+        { "predecessorId": "evt-mech-fit", "type": "FS", "lag": 0 },
+        { "predecessorId": "fw-sensor-drv", "type": "FS", "lag": 0 },
+        { "predecessorId": "test-plan", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "evt-signoff",
+      "name": "EVT Exit Gate Sign-Off",
+      "duration": 0,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Milestone",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-func-test", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "dvt-schematic-revb",
+      "name": "DVT Schematic Rev B Fixes",
+      "duration": 4,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Electrical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-signoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "dvt-pcb-revb",
+      "name": "DVT PCB Rev B Layout & DFM",
+      "duration": 4,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Electrical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-schematic-revb", "type": "FS", "lag": -1 }
+      ]
+    },
+    {
+      "id": "dvt-mold-tooling",
+      "name": "Injection Mold Soft Tooling",
+      "duration": 9,
+      "assignee": "ME Lead",
+      "resource": "ME Lead",
+      "units": 1,
+      "category": "Mechanical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "evt-signoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "dvt-thermal-sim",
+      "name": "Thermal & Drop Stress Analysis",
+      "duration": 4,
+      "assignee": "ME Lead",
+      "resource": "ME Lead",
+      "units": 0.5,
+      "category": "Mechanical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-mold-tooling", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "fw-ota-boot",
+      "name": "Secure Bootloader & OTA Pipeline",
+      "duration": 6,
+      "assignee": "Firmware Eng",
+      "resource": "Firmware Eng",
+      "units": 1,
+      "category": "Firmware",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "fw-power-mgmt", "type": "FS", "lag": 0 },
+        { "predecessorId": "evt-signoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "fw-ble-stack",
+      "name": "BLE Mesh & Companion App Sync",
+      "duration": 5,
+      "assignee": "Firmware Eng",
+      "resource": "Firmware Eng",
+      "units": 0.75,
+      "category": "Firmware",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "fw-ota-boot", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "dvt-pilot-build",
+      "name": "DVT Pilot Lot Build (50 Units)",
+      "duration": 5,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Manufacturing",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-pcb-revb", "type": "FS", "lag": 0 },
+        { "predecessorId": "dvt-mold-tooling", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "dvt-rf-tuning",
+      "name": "RF Matching & Range Calibration",
+      "duration": 3,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Electrical",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-pilot-build", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "dvt-precomp",
+      "name": "FCC/CE Pre-Compliance Chamber Scan",
+      "duration": 4,
+      "assignee": "QA & Compliance",
+      "resource": "QA & Compliance",
+      "units": 1,
+      "category": "Compliance",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-rf-tuning", "type": "SS", "lag": 1 }
+      ]
+    },
+    {
+      "id": "dvt-env-test",
+      "name": "Environmental, IP67 & Drop Testing",
+      "duration": 4,
+      "assignee": "QA & Compliance",
+      "resource": "QA & Compliance",
+      "units": 0.75,
+      "category": "QA",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-pilot-build", "type": "FS", "lag": 0 },
+        { "predecessorId": "dvt-precomp", "type": "FF", "lag": 1 }
+      ]
+    },
+    {
+      "id": "dvt-qa-reg",
+      "name": "DVT Full Firmware & Hardware QA",
+      "duration": 4,
+      "assignee": "QA & Compliance",
+      "resource": "QA & Compliance",
+      "units": 1,
+      "category": "QA",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-pilot-build", "type": "FS", "lag": 0 },
+        { "predecessorId": "fw-ble-stack", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "dvt-signoff",
+      "name": "DVT Freeze & Tooling Release",
+      "duration": 0,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Milestone",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-precomp", "type": "FS", "lag": 0 },
+        { "predecessorId": "dvt-env-test", "type": "FS", "lag": 0 },
+        { "predecessorId": "dvt-qa-reg", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "mfg-test-jig",
+      "name": "Factory Bed-of-Nails Test Fixture",
+      "duration": 5,
+      "assignee": "EE Lead",
+      "resource": "EE Lead",
+      "units": 1,
+      "category": "Manufacturing",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-signoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "pkg-manual",
+      "name": "Retail Packaging & Quickstart Manual",
+      "duration": 4,
+      "assignee": "ME Lead",
+      "resource": "ME Lead",
+      "units": 1,
+      "category": "Docs",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-signoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "cert-lab",
+      "name": "Formal FCC, CE & RoHS Certification",
+      "duration": 7,
+      "assignee": "QA & Compliance",
+      "resource": "QA & Compliance",
+      "units": 1,
+      "category": "Compliance",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-signoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "smt-line-setup",
+      "name": "SMT Production Line & Stencil Setup",
+      "duration": 4,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Manufacturing",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "mfg-test-jig", "type": "FF", "lag": 1 }
+      ]
+    },
+    {
+      "id": "fw-golden",
+      "name": "Golden Master Firmware Release Sign-Off",
+      "duration": 3,
+      "assignee": "Firmware Eng",
+      "resource": "Firmware Eng",
+      "units": 1,
+      "category": "Firmware",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "dvt-signoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "pvt-run",
+      "name": "PVT Production Validation Run (500 Units)",
+      "duration": 5,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Manufacturing",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "smt-line-setup", "type": "FS", "lag": 0 },
+        { "predecessorId": "fw-golden", "type": "FS", "lag": 0 },
+        { "predecessorId": "pkg-manual", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "burn-in-qc",
+      "name": "PVT Burn-In & Yield Audit",
+      "duration": 3,
+      "assignee": "QA & Compliance",
+      "resource": "QA & Compliance",
+      "units": 1,
+      "category": "QA",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "pvt-run", "type": "FS", "lag": 0 },
+        { "predecessorId": "cert-lab", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "launch-staging",
+      "name": "Logistics, Warehouse & Launch Docs",
+      "duration": 3,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Docs",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "burn-in-qc", "type": "SF", "lag": 4 }
+      ]
+    },
+    {
+      "id": "ga-hardware-launch",
+      "name": "General Availability Hardware Launch",
+      "duration": 0,
+      "assignee": "Ops & Mfg",
+      "resource": "Ops & Mfg",
+      "units": 1,
+      "category": "Milestone",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "burn-in-qc", "type": "FS", "lag": 0 },
+        { "predecessorId": "launch-staging", "type": "FS", "lag": 0 }
+      ]
+    }
+  ]
+}

@@ -2,13 +2,14 @@
 
 A dependency-aware project scheduling engine and interactive HTML5 Canvas Gantt chart planner running on Node 22 with zero external dependencies.
 
-## Implemented Baseline (v0.1)
+## Implemented
 
-- **Project Task & Dependency Model** (`src/model.js`): Validates task definitions, durations, assignees, and `FS`/`SS`/`FF`/`SF` dependency edges with positive lags and negative leads.
+- **Project Task & Dependency Model** (`src/model.js`): Validates task definitions, durations, assignees, resource capacities, and `FS`/`SS`/`FF`/`SF` dependency edges with positive lags and negative leads, plus JSON serialization/parsing for round-trip import and export.
 - **Topological Sort & Cycle Detector** (`src/scheduler.js`): Performs DFS cycle detection with exact cycle path reporting and Kahn's topological ordering.
-- **Forward-Pass Scheduler** (`src/scheduler.js`): Computes early start/finish offsets and calendar dates across all four dependency types (`FS`, `SS`, `FF`, `SF`) with lead/lag constraints (baseline ignores holidays and resource capacity limits).
-- **Interactive Chrome Canvas Gantt UI** (`src/server.js`, `public/`): Dual task-table and HTML5 `<canvas>` timeline with dependency arrows, zoom control, hover tooltips, fixture switcher, and live task duration/lag editing.
-- **Synthetic Fixtures** (`fixtures/`): `software_release.json` and `office_buildout.json` covering multi-phase dependencies and milestones.
+- **CPM Forward/Backward Scheduler & Calendar Engine** (`src/scheduler.js`, `src/calendar.js`, `src/resources.js`): Computes early/late offsets, total/free float, critical path IDs, weekend/holiday working-day calendar spans, and daily resource utilization histograms with overallocation detection.
+- **Interactive Canvas Gantt, Stacked Resource Chart & Holiday Editor** (`src/server.js`, `public/`): Dual task-table and HTML5 `<canvas>` timeline with dependency arrows, zoom presets, live bar drag reflow, synchronized stacked daily resource utilization chart highlighting over-allocated days in red, and an interactive holiday calendar editor.
+- **Synchronized Kanban Tab & JSON Import/Export** (`public/`): To Do / In Progress / Done Kanban board synced with the Gantt schedule with drag-and-drop status updates, resource/critical filters, and full project JSON import/export.
+- **Synthetic Fixtures** (`fixtures/`): `software_release.json`, `office_buildout.json`, and `hardware_launch.json` (40 tasks, 5 resources, holidays, overallocations, and all 4 dependency link types).
 
 ## Quickstart
 

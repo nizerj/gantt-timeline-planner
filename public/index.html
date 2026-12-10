@@ -4,49 +4,320 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gantt Timeline Planner</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230f766e%27/%3E%3Crect x=%273%27 y=%274%27 width=%276%27 height=%272.5%27 rx=%271%27 fill=%27%23fff%27/%3E%3Crect x=%276%27 y=%279.5%27 width=%277%27 height=%272.5%27 rx=%271%27 fill=%27%23fff%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>Gantt Timeline Planner</h1>
-      <p class="subtitle">Forward-pass dependency scheduler &amp; Canvas timeline</p>
-    </div>
-    <div class="toolbar">
-      <label for="fixture-select">Project</label>
-      <select id="fixture-select"></select>
-      <label for="zoom-range">Day Width</label>
-      <input id="zoom-range" type="range" min="18" max="54" value="32">
-      <span id="summary-badge" class="badge">Loading...</span>
-    </div>
-  </header>
-
-  <div id="error-banner" class="error-banner hidden"></div>
-
-  <main class="workspace">
-    <section class="table-pane">
-      <table id="task-table">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Task</th>
-            <th class="num">Dur</th>
-            <th>Start</th>
-            <th>End</th>
-            <th>Dependencies</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </section>
-
-    <section class="canvas-pane">
-      <div class="canvas-scroll">
-        <canvas id="gantt-canvas"></canvas>
+  <div class="studio-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-title-row">
+          <h1>Gantt Timeline Planner</h1>
+          <span id="project-name-pill" class="project-pill">Loading...</span>
+        </div>
+        <div class="kpi-strip">
+          <span id="summary-badge" class="badge badge-neutral">Loading schedule...</span>
+          <span id="critical-badge" class="badge badge-critical hidden">Critical: 0</span>
+          <span id="resource-badge" class="badge badge-warn hidden">No conflicts</span>
+        </div>
       </div>
-      <div id="tooltip" class="tooltip hidden"></div>
+
+      <div class="toolbar">
+        <div class="control-group">
+          <div class="view-tabs" role="tablist" aria-label="Workspace view">
+            <button type="button" class="view-tab active" data-view="gantt" role="tab" aria-selected="true">Gantt</button>
+            <button type="button" class="view-tab" data-view="kanban" role="tab" aria-selected="false">Kanban</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="fixture-select">Project</label>
+          <select id="fixture-select"></select>
+        </div>
+
+        <div class="control-group" id="zoom-control-group">
+          <span class="control-label">Zoom</span>
+          <div class="zoom-presets" role="group" aria-label="Zoom presets">
+            <button type="button" class="zoom-btn active" data-zoom="day">Day</button>
+            <button type="button" class="zoom-btn" data-zoom="week">Week</button>
+            <button type="button" class="zoom-btn" data-zoom="month">Month</button>
+          </div>
+          <input id="zoom-range" type="range" min="5" max="64" value="40" aria-label="Day column width">
+        </div>
+
+        <div class="control-group">
+          <label for="start-date-input">Start</label>
+          <input id="start-date-input" type="date">
+          <label class="toggle-chip" for="skip-weekends-toggle">
+            <input id="skip-weekends-toggle" type="checkbox">
+            <span>Skip Weekends</span>
+          </label>
+          <button type="button" id="open-calendar-btn" class="btn btn-secondary">
+            Holidays (<span id="holiday-count">0</span>)
+          </button>
+        </div>
+
+        <div class="control-group actions-group">
+          <button type="button" id="open-add-task-btn" class="btn btn-primary">+ Add Task</button>
+          <button type="button" id="open-add-dep-btn" class="btn btn-secondary">+ Add Dependency</button>
+          <button type="button" id="import-json-btn" class="btn btn-secondary" title="Import project from JSON file">Import JSON</button>
+          <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" aria-label="Import project JSON file">
+          <button type="button" id="export-json-btn" class="btn btn-secondary" title="Export project to JSON file">Export JSON</button>
+          <button type="button" id="reset-fixture-btn" class="btn btn-ghost" title="Reload active fixture">Reset</button>
+        </div>
+      </div>
+    </header>
+
+    <section id="studio-drawer" class="drawer hidden" aria-label="Project editing drawer">
+      <div class="drawer-header">
+        <div class="drawer-tabs" role="tablist">
+          <button type="button" class="drawer-tab active" data-tab="add-task" role="tab">Add Task</button>
+          <button type="button" class="drawer-tab" data-tab="add-dep" role="tab">Add Dependency</button>
+          <button type="button" class="drawer-tab" data-tab="calendar" role="tab">Holidays &amp; Calendar</button>
+          <button type="button" class="drawer-tab" data-tab="inspector" role="tab">Task Inspector</button>
+        </div>
+        <button type="button" id="close-drawer-btn" class="btn btn-ghost btn-icon" aria-label="Close drawer">&times;</button>
+      </div>
+
+      <div id="drawer-error" class="drawer-error hidden"></div>
+
+      <div id="panel-add-task" class="drawer-panel">
+        <form id="add-task-form" class="drawer-form">
+          <label class="field">
+            <span>Task ID</span>
+            <input id="new-task-id" type="text" required placeholder="e.g. perf-audit">
+          </label>
+          <label class="field field-wide">
+            <span>Task Name</span>
+            <input id="new-task-name" type="text" required placeholder="e.g. Performance Audit">
+          </label>
+          <label class="field">
+            <span>Resource</span>
+            <input id="new-task-resource" type="text" placeholder="e.g. QA Lead">
+          </label>
+          <label class="field field-sm">
+            <span>Duration (d)</span>
+            <input id="new-task-duration" type="number" min="0" step="1" value="3" required>
+          </label>
+          <label class="field field-sm">
+            <span>Units</span>
+            <input id="new-task-units" type="number" min="0" step="0.25" value="1">
+          </label>
+          <label class="field">
+            <span>Category</span>
+            <select id="new-task-category">
+              <option value="General">General</option>
+              <option value="Backend">Backend</option>
+              <option value="Frontend">Frontend</option>
+              <option value="Electrical">Electrical</option>
+              <option value="Mechanical">Mechanical</option>
+              <option value="Firmware">Firmware</option>
+              <option value="Manufacturing">Manufacturing</option>
+              <option value="Compliance">Compliance</option>
+              <option value="QA">QA</option>
+              <option value="Docs">Docs</option>
+              <option value="Milestone">Milestone</option>
+              <option value="Admin">Admin</option>
+              <option value="Site">Site</option>
+              <option value="Structure">Structure</option>
+              <option value="MEP">MEP</option>
+              <option value="Finish">Finish</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Predecessor (optional)</span>
+            <select id="new-task-pred"></select>
+          </label>
+          <label class="field field-sm">
+            <span>Link Type</span>
+            <select id="new-task-dep-type">
+              <option value="FS">FS</option>
+              <option value="SS">SS</option>
+              <option value="FF">FF</option>
+              <option value="SF">SF</option>
+            </select>
+          </label>
+          <label class="field field-sm">
+            <span>Lag (d)</span>
+            <input id="new-task-dep-lag" type="number" step="1" value="0">
+          </label>
+          <div class="field-actions">
+            <button type="submit" class="btn btn-primary">Create Task</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="panel-add-dep" class="drawer-panel hidden">
+        <form id="add-dep-form" class="drawer-form">
+          <label class="field field-wide">
+            <span>Predecessor Task</span>
+            <select id="dep-pred-select" required></select>
+          </label>
+          <label class="field">
+            <span>Dependency Type</span>
+            <select id="dep-type-select">
+              <option value="FS">FS (Finish-to-Start)</option>
+              <option value="SS">SS (Start-to-Start)</option>
+              <option value="FF">FF (Finish-to-Finish)</option>
+              <option value="SF">SF (Start-to-Finish)</option>
+            </select>
+          </label>
+          <label class="field field-sm">
+            <span>Lag (days)</span>
+            <input id="dep-lag-input" type="number" step="1" value="0" required>
+          </label>
+          <label class="field field-wide">
+            <span>Successor Task</span>
+            <select id="dep-succ-select" required></select>
+          </label>
+          <div class="field-actions">
+            <button type="submit" class="btn btn-primary">Add Dependency</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="panel-calendar" class="drawer-panel hidden">
+        <div class="calendar-drawer-row">
+          <form id="add-holiday-form" class="holiday-form">
+            <label class="field">
+              <span>Add Holiday Date</span>
+              <input id="holiday-date-input" type="date" required>
+            </label>
+            <button type="submit" class="btn btn-primary">Add Holiday</button>
+            <button type="button" id="clear-holidays-btn" class="btn btn-ghost">Clear All</button>
+          </form>
+          <div class="holiday-list-wrap">
+            <div class="holiday-list-head">
+              <span class="field-caption">Configured Holidays</span>
+              <span id="calendar-span-note" class="muted-note"></span>
+            </div>
+            <div id="holiday-chips" class="chip-list">
+              <span class="muted-note">No holidays configured.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-inspector" class="drawer-panel hidden">
+        <div id="inspector-content" class="inspector-content">
+          <span class="muted-note">Click any task row or Gantt bar to inspect or remove its dependencies.</span>
+        </div>
+      </div>
     </section>
-  </main>
+
+    <div id="error-banner" class="error-banner hidden"></div>
+
+    <main class="workspace" id="workspace">
+      <section class="table-pane" id="table-pane" aria-label="Task Grid">
+        <table id="task-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Resource</th>
+              <th class="num">Dur</th>
+              <th>Early Dates</th>
+              <th>Late Dates</th>
+              <th class="num">Float</th>
+              <th class="center">Critical</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <div id="pane-resizer" class="pane-resizer" role="separator" aria-orientation="vertical" aria-label="Resize task grid"></div>
+
+      <section class="canvas-pane" id="canvas-pane" aria-label="Gantt Timeline Canvas">
+        <div class="canvas-header-wrap" id="canvas-header-wrap">
+          <canvas id="gantt-header-canvas"></canvas>
+        </div>
+        <div class="canvas-scroll" id="canvas-scroll">
+          <canvas id="gantt-canvas"></canvas>
+        </div>
+
+        <section class="resource-panel" id="resource-panel" aria-label="Resource Utilization Chart">
+          <div class="resource-panel-header">
+            <div class="resource-panel-title">
+              <span class="resource-title-text">Resource Utilization</span>
+              <span id="resource-summary-text" class="resource-summary-text"></span>
+            </div>
+            <div class="resource-panel-controls">
+              <label class="resource-filter-label" for="resource-filter-select">View</label>
+              <select id="resource-filter-select">
+                <option value="__all__">All Resources (Stacked)</option>
+              </select>
+              <div id="resource-legend" class="resource-legend"></div>
+              <button type="button" id="toggle-resource-panel-btn" class="btn btn-ghost btn-xs">Hide</button>
+            </div>
+          </div>
+          <div class="resource-canvas-scroll" id="resource-canvas-scroll">
+            <canvas id="resource-canvas"></canvas>
+          </div>
+        </section>
+
+        <div id="tooltip" class="tooltip hidden"></div>
+        <div id="drag-hud" class="drag-hud hidden"></div>
+      </section>
+    </main>
+
+    <main class="kanban-view hidden" id="kanban-view" aria-label="Kanban Board">
+      <div class="kanban-toolbar">
+        <div class="kanban-filter-group">
+          <label for="kanban-resource-filter">Resource</label>
+          <select id="kanban-resource-filter">
+            <option value="__all__">All Resources</option>
+          </select>
+          <label class="toggle-chip" for="kanban-critical-only">
+            <input id="kanban-critical-only" type="checkbox">
+            <span>Critical Only</span>
+          </label>
+        </div>
+        <span class="muted-note">Drag cards between columns to update status (synced with Gantt schedule)</span>
+      </div>
+
+      <div class="kanban-board" id="kanban-board">
+        <section class="kanban-column" data-status="planned" aria-label="To Do column">
+          <header class="kanban-col-header">
+            <span class="kanban-col-title"><span class="status-dot status-todo"></span>To Do</span>
+            <span class="kanban-col-count" data-count-for="planned">0</span>
+          </header>
+          <div class="kanban-cards" data-drop-status="planned"></div>
+        </section>
+
+        <section class="kanban-column" data-status="in_progress" aria-label="In Progress column">
+          <header class="kanban-col-header">
+            <span class="kanban-col-title"><span class="status-dot status-in-progress"></span>In Progress</span>
+            <span class="kanban-col-count" data-count-for="in_progress">0</span>
+          </header>
+          <div class="kanban-cards" data-drop-status="in_progress"></div>
+        </section>
+
+        <section class="kanban-column" data-status="done" aria-label="Done column">
+          <header class="kanban-col-header">
+            <span class="kanban-col-title"><span class="status-dot status-done"></span>Done</span>
+            <span class="kanban-col-count" data-count-for="done">0</span>
+          </header>
+          <div class="kanban-cards" data-drop-status="done"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="legend-bar">
+      <div class="legend-items">
+        <span class="legend-item"><span class="swatch swatch-critical"></span>Critical Path</span>
+        <span class="legend-item"><span class="swatch swatch-task"></span>Task Bar</span>
+        <span class="legend-item"><span class="swatch swatch-milestone"></span>Milestone</span>
+        <span class="legend-item"><span class="swatch swatch-float"></span>Total Float Whisker</span>
+        <span class="legend-item"><span class="swatch swatch-weekend"></span>Weekend</span>
+        <span class="legend-item"><span class="swatch swatch-holiday"></span>Holiday</span>
+        <span class="legend-item"><span class="swatch swatch-overallocated"></span>Over-Allocated Day</span>
+      </div>
+      <div class="legend-hint">
+        Drag any task bar horizontally to shift &amp; reflow &bull; Switch to Kanban to drag task status
+      </div>
+    </footer>
+  </div>
 
   <script src="/app.js"></script>
 </body>

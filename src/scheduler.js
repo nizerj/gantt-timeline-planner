@@ -198,7 +198,7 @@ export function scheduleProject(rawProject, options = {}) {
   const forward = new Map();
   for (const taskId of order) {
     const task = taskById.get(taskId);
-    let earlyStart = 0;
+    let earlyStart = task.minStart ?? 0;
 
     for (const dep of task.dependencies) {
       const pred = forward.get(dep.predecessorId);

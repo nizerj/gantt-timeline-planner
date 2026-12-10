@@ -16,6 +16,7 @@ const MIME_TYPES = {
   ".js": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
 };
 
 function sendJson(res, statusCode, payload) {
@@ -95,13 +96,26 @@ export function createAppServer({ fixturesDir = FIXTURES_DIR, publicDir = PUBLIC
 
     if (req.method === "POST" && pathname === "/api/schedule") {
       const chunks = [];
+      req.on("error", (err) => {
+        sendJson(res, 400, { error: err.message || "Failed to read request body." });
+      });
       req.on("data", (chunk) => chunks.push(chunk));
       req.on("end", () => {
         try {
-          const project = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
-          const options = parseScheduleOptionsFromUrl(reqUrl);
+          const body = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+          const hasEnvelope =
+            body &&
+            typeof body === "object" &&
+            !Array.isArray(body) &&
+            body.project &&
+            typeof body.project === "object" &&
+            !Array.isArray(body.tasks);
+          const project = hasEnvelope ? body.project : body;
+          const urlOptions = parseScheduleOptionsFromUrl(reqUrl);
+          const bodyOptions = hasEnvelope && body.options && typeof body.options === "object" ? body.options : {};
+          const options = { ...bodyOptions, ...urlOptions };
           const scheduled = scheduleProject(project, options);
-          sendJson(res, 200, { schedule: scheduled });
+          sendJson(res, 200, { raw: project, schedule: scheduled });
         } catch (err) {
           sendJson(res, 400, { error: err.message, details: err.details || err.cyclePath || null });
         }

@@ -188,7 +188,27 @@ export function validateProject(project) {
       }
     }
 
-    return {
+    let minStart;
+    if (raw.minStart !== undefined && raw.minStart !== null) {
+      if (typeof raw.minStart === "boolean" || raw.minStart === "") {
+        throw new ProjectValidationError(
+          `Task '${id}' minStart must be a non-negative integer; got ${raw.minStart}.`,
+          { taskId: id }
+        );
+      }
+      const parsedMinStart = Number(raw.minStart);
+      if (!Number.isInteger(parsedMinStart) || parsedMinStart < 0) {
+        throw new ProjectValidationError(
+          `Task '${id}' minStart must be a non-negative integer; got ${raw.minStart}.`,
+          { taskId: id }
+        );
+      }
+      if (parsedMinStart > 0) {
+        minStart = parsedMinStart;
+      }
+    }
+
+    const normalizedTask = {
       id,
       name,
       duration,
@@ -199,6 +219,10 @@ export function validateProject(project) {
       status: String(raw.status || "planned"),
       dependencies: normalizedDeps,
     };
+    if (minStart !== undefined) {
+      normalizedTask.minStart = minStart;
+    }
+    return normalizedTask;
   });
 
   for (const task of normalizedTasks) {
@@ -219,4 +243,22 @@ export function validateProject(project) {
     resources,
     tasks: normalizedTasks,
   };
+}
+
+export function serializeProject(project) {
+  const normalized = validateProject(project);
+  return JSON.stringify(normalized, null, 2);
+}
+
+export function parseProjectJson(jsonText) {
+  if (typeof jsonText !== "string") {
+    throw new ProjectValidationError("Project JSON input must be a string.");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (err) {
+    throw new ProjectValidationError(`Invalid JSON: ${err.message}`);
+  }
+  return validateProject(parsed);
 }
