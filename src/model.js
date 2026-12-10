@@ -12,15 +12,99 @@ export class ProjectValidationError extends Error {
   }
 }
 
+export function isValidIsoDate(isoDate) {
+  if (typeof isoDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return false;
+  }
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+export function normalizeCalendarConfig(rawCalendar) {
+  if (rawCalendar === undefined || rawCalendar === null) {
+    return { skipWeekends: false, holidays: [] };
+  }
+  if (typeof rawCalendar !== "object" || Array.isArray(rawCalendar)) {
+    throw new ProjectValidationError("Project calendar must be an object.");
+  }
+
+  const skipWeekends =
+    rawCalendar.skipWeekends === undefined ? false : rawCalendar.skipWeekends;
+  if (typeof skipWeekends !== "boolean") {
+    throw new ProjectValidationError("calendar.skipWeekends must be a boolean.");
+  }
+
+  const rawHolidays = rawCalendar.holidays === undefined ? [] : rawCalendar.holidays;
+  if (!Array.isArray(rawHolidays)) {
+    throw new ProjectValidationError("calendar.holidays must be an array of YYYY-MM-DD dates.");
+  }
+
+  const holidaySet = new Set();
+  for (const h of rawHolidays) {
+    if (!isValidIsoDate(h)) {
+      throw new ProjectValidationError(`Invalid holiday date '${h}'; expected YYYY-MM-DD.`, {
+        holiday: h,
+      });
+    }
+    holidaySet.add(h);
+  }
+
+  return {
+    skipWeekends,
+    holidays: [...holidaySet].sort(),
+  };
+}
+
+export function normalizeResourcesConfig(rawResources, rawCapacities) {
+  const merged = {};
+  for (const source of [rawResources, rawCapacities]) {
+    if (source === undefined || source === null) continue;
+    if (typeof source !== "object" || Array.isArray(source)) {
+      throw new ProjectValidationError("Project resources capacity metadata must be an object.");
+    }
+    for (const [key, val] of Object.entries(source)) {
+      const resourceName = String(key).trim();
+      if (!resourceName) {
+        throw new ProjectValidationError("Resource name in capacity map must be non-empty.");
+      }
+      const rawCap =
+        val !== null && typeof val === "object" && !Array.isArray(val) ? val.capacity : val;
+      if (typeof rawCap === "boolean" || rawCap === "" || rawCap === null || rawCap === undefined) {
+        throw new ProjectValidationError(
+          `Resource '${resourceName}' capacity must be a non-negative finite number; got ${rawCap}.`,
+          { resource: resourceName }
+        );
+      }
+      const capacity = Number(rawCap);
+      if (!Number.isFinite(capacity) || capacity < 0) {
+        throw new ProjectValidationError(
+          `Resource '${resourceName}' capacity must be a non-negative finite number; got ${rawCap}.`,
+          { resource: resourceName }
+        );
+      }
+      merged[resourceName] = capacity;
+    }
+  }
+  return merged;
+}
+
 export function validateProject(project) {
   if (!project || typeof project !== "object") {
     throw new ProjectValidationError("Project must be a JSON object.");
   }
 
-  const startDate = typeof project.startDate === "string" ? project.startDate : "2026-01-05";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+  const startDate = project.startDate === undefined ? "2026-01-05" : project.startDate;
+  if (!isValidIsoDate(startDate)) {
     throw new ProjectValidationError(`Invalid startDate '${startDate}'; expected YYYY-MM-DD.`);
   }
+
+  const calendar = normalizeCalendarConfig(project.calendar);
+  const resources = normalizeResourcesConfig(project.resources, project.resourceCapacities);
 
   if (!Array.isArray(project.tasks) || project.tasks.length === 0) {
     throw new ProjectValidationError("Project must include a non-empty tasks array.");
@@ -82,11 +166,35 @@ export function validateProject(project) {
       return { predecessorId, type, lag };
     });
 
+    const assignee = String(raw.assignee || "Unassigned").trim() || "Unassigned";
+    const rawResource =
+      raw.resource !== undefined && raw.resource !== null ? String(raw.resource).trim() : "";
+    const resource = rawResource || assignee;
+
+    let units = 1;
+    if (raw.units !== undefined && raw.units !== null) {
+      if (typeof raw.units === "boolean" || raw.units === "") {
+        throw new ProjectValidationError(
+          `Task '${id}' units must be a non-negative finite number; got ${raw.units}.`,
+          { taskId: id }
+        );
+      }
+      units = Number(raw.units);
+      if (!Number.isFinite(units) || units < 0) {
+        throw new ProjectValidationError(
+          `Task '${id}' units must be a non-negative finite number; got ${raw.units}.`,
+          { taskId: id }
+        );
+      }
+    }
+
     return {
       id,
       name,
       duration,
-      assignee: String(raw.assignee || "Unassigned"),
+      assignee,
+      resource,
+      units,
       category: String(raw.category || "General"),
       status: String(raw.status || "planned"),
       dependencies: normalizedDeps,
@@ -107,6 +215,8 @@ export function validateProject(project) {
   return {
     name: String(project.name || "Untitled Project"),
     startDate,
+    calendar,
+    resources,
     tasks: normalizedTasks,
   };
 }

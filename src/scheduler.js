@@ -1,8 +1,17 @@
 /**
- * Topological sorter, cycle detector, and forward-pass baseline scheduler.
+ * Topological sorter, cycle detector, full CPM forward/backward-pass scheduler,
+ * working-day calendar mapper, and resource utilization analyzer.
  */
 
-import { validateProject } from "./model.js";
+import { addCalendarDays, createWorkingCalendar, isWeekend } from "./calendar.js";
+import {
+  normalizeCalendarConfig,
+  normalizeResourcesConfig,
+  validateProject,
+} from "./model.js";
+import { analyzeResourceUtilization } from "./resources.js";
+
+export { addCalendarDays, createWorkingCalendar, isWeekend };
 
 export class CycleDetectedError extends Error {
   constructor(cyclePath) {
@@ -10,12 +19,6 @@ export class CycleDetectedError extends Error {
     this.name = "CycleDetectedError";
     this.cyclePath = cyclePath;
   }
-}
-
-export function addCalendarDays(isoDate, days) {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return dt.toISOString().slice(0, 10);
 }
 
 /**
@@ -128,47 +131,183 @@ function computeConstraintMinStart(predSchedule, succDuration, dep) {
   }
 }
 
+function computeConstraintMaxFinish(succSchedule, predDuration, dep) {
+  const { type, lag } = dep;
+  switch (type) {
+    case "FS":
+      return succSchedule.lateStart - lag;
+    case "SS":
+      return succSchedule.lateStart - lag + predDuration;
+    case "FF":
+      return succSchedule.lateFinish - lag;
+    case "SF":
+      return succSchedule.lateFinish - lag + predDuration;
+    default:
+      throw new Error(`Unsupported dependency type: ${type}`);
+  }
+}
+
+function computeEdgeFreeFloat(predSchedule, succSchedule, dep) {
+  const { type, lag } = dep;
+  switch (type) {
+    case "FS":
+      return succSchedule.earlyStart - lag - predSchedule.earlyFinish;
+    case "SS":
+      return succSchedule.earlyStart - lag - predSchedule.earlyStart;
+    case "FF":
+      return succSchedule.earlyFinish - lag - predSchedule.earlyFinish;
+    case "SF":
+      return succSchedule.earlyFinish - lag - predSchedule.earlyStart;
+    default:
+      throw new Error(`Unsupported dependency type: ${type}`);
+  }
+}
+
 /**
- * Compute forward-pass earlyStart and earlyFinish (day offsets and calendar dates).
- * Baseline ignores weekends/holidays and resource capacity constraints.
+ * Compute full CPM schedule (forward + backward pass, total/free float,
+ * critical path IDs, working-day calendar mapping, and resource histogram).
  */
-export function scheduleForwardPass(rawProject) {
+export function scheduleProject(rawProject, options = {}) {
   const project = validateProject(rawProject);
+  const calendarConfig = options.calendar
+    ? normalizeCalendarConfig({
+        skipWeekends: options.calendar.skipWeekends ?? project.calendar.skipWeekends,
+        holidays: options.calendar.holidays ?? project.calendar.holidays,
+      })
+    : project.calendar;
+
+  const resourcesConfig = options.resources
+    ? { ...project.resources, ...normalizeResourcesConfig(options.resources) }
+    : project.resources;
+
   const order = topologicalSort(project.tasks);
   const taskById = new Map(project.tasks.map((t) => [t.id, t]));
-  const scheduled = new Map();
+  const outgoing = new Map(project.tasks.map((t) => [t.id, []]));
 
+  for (const task of project.tasks) {
+    for (const dep of task.dependencies) {
+      outgoing.get(dep.predecessorId).push({
+        successorId: task.id,
+        type: dep.type,
+        lag: dep.lag,
+      });
+    }
+  }
+
+  // Forward pass: compute earlyStart and earlyFinish in workday offsets
+  const forward = new Map();
   for (const taskId of order) {
     const task = taskById.get(taskId);
     let earlyStart = 0;
 
     for (const dep of task.dependencies) {
-      const pred = scheduled.get(dep.predecessorId);
+      const pred = forward.get(dep.predecessorId);
       const minStart = computeConstraintMinStart(pred, task.duration, dep);
       if (minStart > earlyStart) {
         earlyStart = minStart;
       }
     }
 
-    const earlyFinish = earlyStart + task.duration;
-    scheduled.set(taskId, {
-      ...task,
+    forward.set(taskId, {
       earlyStart,
-      earlyFinish,
-      startDate: addCalendarDays(project.startDate, earlyStart),
-      endDate: addCalendarDays(project.startDate, earlyFinish),
+      earlyFinish: earlyStart + task.duration,
     });
   }
 
-  const tasksOut = project.tasks.map((t) => scheduled.get(t.id));
-  const projectDuration = tasksOut.reduce((max, t) => Math.max(max, t.earlyFinish), 0);
+  const projectDuration = project.tasks.reduce(
+    (max, t) => Math.max(max, forward.get(t.id).earlyFinish),
+    0
+  );
+
+  // Backward pass: compute lateStart and lateFinish in reverse topological order
+  const backward = new Map();
+  for (let i = order.length - 1; i >= 0; i--) {
+    const taskId = order[i];
+    const task = taskById.get(taskId);
+    let lateFinish = projectDuration;
+
+    for (const edge of outgoing.get(taskId)) {
+      const succ = backward.get(edge.successorId);
+      const maxFinish = computeConstraintMaxFinish(succ, task.duration, edge);
+      if (maxFinish < lateFinish) {
+        lateFinish = maxFinish;
+      }
+    }
+
+    backward.set(taskId, {
+      lateStart: lateFinish - task.duration,
+      lateFinish,
+    });
+  }
+
+  const calendar = createWorkingCalendar({
+    startDate: project.startDate,
+    ...calendarConfig,
+  });
+
+  const scheduledMap = new Map();
+  for (const taskId of order) {
+    const task = taskById.get(taskId);
+    const fwd = forward.get(taskId);
+    const bwd = backward.get(taskId);
+    const totalFloat = bwd.lateStart - fwd.earlyStart;
+
+    let freeFloat = projectDuration - fwd.earlyFinish;
+    for (const edge of outgoing.get(taskId)) {
+      const succFwd = forward.get(edge.successorId);
+      const edgeFloat = computeEdgeFreeFloat(fwd, succFwd, edge);
+      if (edgeFloat < freeFloat) {
+        freeFloat = edgeFloat;
+      }
+    }
+
+    const isCritical = totalFloat === 0;
+    const earlyDates = calendar.formatInterval(fwd.earlyStart, task.duration);
+    const lateDates = calendar.formatInterval(bwd.lateStart, task.duration);
+
+    scheduledMap.set(taskId, {
+      ...task,
+      earlyStart: fwd.earlyStart,
+      earlyFinish: fwd.earlyFinish,
+      lateStart: bwd.lateStart,
+      lateFinish: bwd.lateFinish,
+      totalFloat,
+      freeFloat,
+      isCritical,
+      startDate: earlyDates.startDate,
+      endDate: earlyDates.endDate,
+      lateStartDate: lateDates.startDate,
+      lateFinishDate: lateDates.endDate,
+    });
+  }
+
+  const tasksOut = project.tasks.map((t) => scheduledMap.get(t.id));
+  const criticalPathIds = order.filter((id) => scheduledMap.get(id).isCritical);
+  const calendarSpan = calendar.computeCalendarSpan(projectDuration, tasksOut);
+  const resourceHistogram = analyzeResourceUtilization({
+    tasks: tasksOut,
+    projectDuration,
+    calendar,
+    resources: resourcesConfig,
+  });
 
   return {
     name: project.name,
     startDate: project.startDate,
-    endDate: addCalendarDays(project.startDate, projectDuration),
+    endDate: calendarSpan.endDate,
     projectDuration,
     topologicalOrder: order,
+    criticalPathIds,
+    calendar: calendar.config,
+    calendarSpan,
+    resourceHistogram,
     tasks: tasksOut,
   };
+}
+
+/**
+ * Backward-compatible entry point returning the full CPM schedule.
+ */
+export function scheduleForwardPass(rawProject, options = {}) {
+  return scheduleProject(rawProject, options);
 }

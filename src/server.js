@@ -3,7 +3,8 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scheduleForwardPass } from "./scheduler.js";
+import { ProjectValidationError } from "./model.js";
+import { scheduleProject } from "./scheduler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -34,6 +35,34 @@ function listFixtureFiles(fixturesDir = FIXTURES_DIR) {
     .sort();
 }
 
+function parseScheduleOptionsFromUrl(reqUrl) {
+  const skipParam = reqUrl.searchParams.get("skipWeekends");
+  const holidaysParam = reqUrl.searchParams.get("holidays");
+  if (skipParam === null && holidaysParam === null) {
+    return {};
+  }
+
+  const calendar = {};
+  if (skipParam !== null) {
+    if (skipParam === "true" || skipParam === "1") {
+      calendar.skipWeekends = true;
+    } else if (skipParam === "false" || skipParam === "0") {
+      calendar.skipWeekends = false;
+    } else {
+      throw new ProjectValidationError(
+        `Invalid skipWeekends query value '${skipParam}'; expected true/false or 1/0.`
+      );
+    }
+  }
+  if (holidaysParam !== null) {
+    calendar.holidays = holidaysParam
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return { calendar };
+}
+
 export function createAppServer({ fixturesDir = FIXTURES_DIR, publicDir = PUBLIC_DIR } = {}) {
   return http.createServer((req, res) => {
     const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
@@ -55,7 +84,8 @@ export function createAppServer({ fixturesDir = FIXTURES_DIR, publicDir = PUBLIC
       }
       try {
         const project = JSON.parse(fs.readFileSync(target, "utf-8"));
-        const scheduled = scheduleForwardPass(project);
+        const options = parseScheduleOptionsFromUrl(reqUrl);
+        const scheduled = scheduleProject(project, options);
         sendJson(res, 200, { fixture: safeName, raw: project, schedule: scheduled });
       } catch (err) {
         sendJson(res, 400, { error: err.message, details: err.details || err.cyclePath || null });
@@ -69,7 +99,8 @@ export function createAppServer({ fixturesDir = FIXTURES_DIR, publicDir = PUBLIC
       req.on("end", () => {
         try {
           const project = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
-          const scheduled = scheduleForwardPass(project);
+          const options = parseScheduleOptionsFromUrl(reqUrl);
+          const scheduled = scheduleProject(project, options);
           sendJson(res, 200, { schedule: scheduled });
         } catch (err) {
           sendJson(res, 400, { error: err.message, details: err.details || err.cyclePath || null });
