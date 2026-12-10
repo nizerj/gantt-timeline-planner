@@ -1,0 +1,107 @@
+{
+  "name": "Platform v2.4 Release",
+  "startDate": "2026-03-02",
+  "tasks": [
+    {
+      "id": "kickoff",
+      "name": "Architecture Kickoff",
+      "duration": 0,
+      "assignee": "Staff Eng",
+      "category": "Milestone",
+      "status": "done",
+      "dependencies": []
+    },
+    {
+      "id": "api-spec",
+      "name": "API Contract & Schema",
+      "duration": 4,
+      "assignee": "Backend Lead",
+      "category": "Backend",
+      "status": "in_progress",
+      "dependencies": [
+        { "predecessorId": "kickoff", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "db-migration",
+      "name": "Database Migration Scripts",
+      "duration": 5,
+      "assignee": "Data Eng",
+      "category": "Backend",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "api-spec", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "backend-impl",
+      "name": "Core Service Implementation",
+      "duration": 8,
+      "assignee": "Backend Team",
+      "category": "Backend",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "api-spec", "type": "FS", "lag": 0 },
+        { "predecessorId": "db-migration", "type": "FF", "lag": 1 }
+      ]
+    },
+    {
+      "id": "ui-components",
+      "name": "Frontend Dashboard Views",
+      "duration": 7,
+      "assignee": "Frontend Lead",
+      "category": "Frontend",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "api-spec", "type": "FS", "lag": 1 }
+      ]
+    },
+    {
+      "id": "integration",
+      "name": "End-to-End Integration",
+      "duration": 4,
+      "assignee": "QA Lead",
+      "category": "QA",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "backend-impl", "type": "FS", "lag": 0 },
+        { "predecessorId": "ui-components", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "docs-prep",
+      "name": "Release Notes & Runbook",
+      "duration": 3,
+      "assignee": "Tech Writer",
+      "category": "Docs",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "integration", "type": "SF", "lag": 4 }
+      ]
+    },
+    {
+      "id": "security-audit",
+      "name": "Security & Load Verification",
+      "duration": 3,
+      "assignee": "Platform Ops",
+      "category": "QA",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "integration", "type": "SS", "lag": 1 }
+      ]
+    },
+    {
+      "id": "ga-launch",
+      "name": "Production Rollout",
+      "duration": 0,
+      "assignee": "Release Mgr",
+      "category": "Milestone",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "integration", "type": "FS", "lag": 0 },
+        { "predecessorId": "security-audit", "type": "FS", "lag": 0 },
+        { "predecessorId": "docs-prep", "type": "FS", "lag": 0 }
+      ]
+    }
+  ]
+}

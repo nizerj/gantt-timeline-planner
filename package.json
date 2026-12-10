@@ -1,0 +1,14 @@
+{
+  "name": "gantt-timeline-planner",
+  "version": "0.1.0",
+  "description": "Project dependency graph validator, forward-pass CPM baseline scheduler, and interactive Canvas Gantt UI.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}

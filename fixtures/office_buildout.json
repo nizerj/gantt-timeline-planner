@@ -1,0 +1,82 @@
+{
+  "name": "Studio Office Buildout",
+  "startDate": "2026-04-06",
+  "tasks": [
+    {
+      "id": "permits",
+      "name": "City Permits Approved",
+      "duration": 5,
+      "assignee": "Project Mgr",
+      "category": "Admin",
+      "status": "done",
+      "dependencies": []
+    },
+    {
+      "id": "demo",
+      "name": "Interior Strip-Out",
+      "duration": 4,
+      "assignee": "General Crew",
+      "category": "Site",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "permits", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "framing",
+      "name": "Partition Framing",
+      "duration": 6,
+      "assignee": "Carpentry",
+      "category": "Structure",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "demo", "type": "FS", "lag": -1 }
+      ]
+    },
+    {
+      "id": "electrical",
+      "name": "Electrical Rough-In",
+      "duration": 5,
+      "assignee": "Electrical",
+      "category": "MEP",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "framing", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "hvac",
+      "name": "HVAC Ductwork",
+      "duration": 4,
+      "assignee": "Mechanical",
+      "category": "MEP",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "framing", "type": "SS", "lag": 2 }
+      ]
+    },
+    {
+      "id": "drywall",
+      "name": "Drywall & Acoustic Panels",
+      "duration": 5,
+      "assignee": "Finish Crew",
+      "category": "Finish",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "electrical", "type": "FS", "lag": 0 },
+        { "predecessorId": "hvac", "type": "FS", "lag": 0 }
+      ]
+    },
+    {
+      "id": "inspection",
+      "name": "Final Building Inspection",
+      "duration": 2,
+      "assignee": "Inspector",
+      "category": "Milestone",
+      "status": "planned",
+      "dependencies": [
+        { "predecessorId": "drywall", "type": "FS", "lag": 1 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gantt Timeline Planner</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Gantt Timeline Planner</h1>
+      <p class="subtitle">Forward-pass dependency scheduler &amp; Canvas timeline</p>
+    </div>
+    <div class="toolbar">
+      <label for="fixture-select">Project</label>
+      <select id="fixture-select"></select>
+      <label for="zoom-range">Day Width</label>
+      <input id="zoom-range" type="range" min="18" max="54" value="32">
+      <span id="summary-badge" class="badge">Loading...</span>
+    </div>
+  </header>
+
+  <div id="error-banner" class="error-banner hidden"></div>
+
+  <main class="workspace">
+    <section class="table-pane">
+      <table id="task-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Task</th>
+            <th class="num">Dur</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Dependencies</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="canvas-pane">
+      <div class="canvas-scroll">
+        <canvas id="gantt-canvas"></canvas>
+      </div>
+      <div id="tooltip" class="tooltip hidden"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
